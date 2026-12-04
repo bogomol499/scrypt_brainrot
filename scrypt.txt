@@ -1,0 +1,101 @@
+-- ROCKET | Steal a Brainrot | Xeno Compatible
+local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
+
+local Window = Rayfield:CreateWindow({
+    Name = "ROCKET | Steal a Brainrot",
+    LoadingTitle = "Загрузка ROCKET...",
+    LoadingSubtitle = "by Rocket Way",
+    Theme = "Default",
+    ToggleUIKeybind = "K",
+    ConfigurationSaving = { Enabled = false },
+    KeySystem = false,
+})
+
+local Tab = Window:CreateTab("Главная", nil)
+
+local function teleportToBase()
+    local player = game.Players.LocalPlayer
+    local character = player.Character or player.CharacterAdded:Wait()
+    local rootPart = character:WaitForChild("HumanoidRootPart")
+    local basesFolder = workspace:FindFirstChild("Bases")
+    if not basesFolder then return false, "Папка Bases не найдена" end
+    local myBase = basesFolder:FindFirstChild(player.Name)
+    if not myBase then
+        myBase = basesFolder:FindFirstChild("Base1")
+        if myBase and myBase:FindFirstChild("Spawn") then
+            local spawn = myBase:FindFirstChild("Spawn")
+            if spawn:IsA("BasePart") then
+                rootPart.CFrame = spawn.CFrame + Vector3.new(0, 5, 0)
+                return true, "Телепорт на Base1.Spawn"
+            end
+        end
+        return false, "База не найдена"
+    end
+    rootPart.CFrame = myBase.CFrame + Vector3.new(0, 5, 0)
+    return true, "Телепорт на базу: " .. player.Name
+end
+
+Tab:CreateButton({
+    Name = "TP to Base (Телепорт на базу)",
+    Callback = function()
+        local ok, msg = teleportToBase()
+        Rayfield:Notify({ Title = ok and "Успех" or "Ошибка", Content = msg, Duration = 3 })
+    end,
+})
+
+local autoReturnEnabled = false
+local autoReturnConnection = nil
+
+local function startAutoReturn()
+    if autoReturnConnection then return end
+    autoReturnConnection = task.spawn(function()
+        while autoReturnEnabled do
+            task.wait(0.5)
+            local player = game.Players.LocalPlayer
+            local character = player.Character
+            if not character then continue end
+            local rootPart = character:FindFirstChild("HumanoidRootPart")
+            if not rootPart then continue end
+            local backpack = player:FindFirstChild("Backpack")
+            local hasBrainrot = false
+            if backpack then
+                for _, item in ipairs(backpack:GetChildren()) do
+                    if item.Name:lower():find("brainrot") or item.Name:lower():find("pet") then
+                        hasBrainrot = true; break
+                    end
+                end
+            end
+            if not hasBrainrot then
+                for _, item in ipairs(character:GetChildren()) do
+                    if item.Name:lower():find("brainrot") or item.Name:lower():find("pet") then
+                        hasBrainrot = true; break
+                    end
+                end
+            end
+            if hasBrainrot then
+                local ok = teleportToBase()
+                if ok then
+                    Rayfield:Notify({ Title = "Авто-возврат", Content = "Телепорт на базу", Duration = 2 })
+                    task.wait(1.5)
+                end
+            end
+        end
+    end)
+end
+
+local function stopAutoReturn()
+    autoReturnEnabled = false
+    if autoReturnConnection then task.cancel(autoReturnConnection); autoReturnConnection = nil end
+end
+
+Tab:CreateToggle({
+    Name = "Auto Return to Base",
+    CurrentValue = false,
+    Flag = "AutoReturn",
+    Callback = function(Value)
+        autoReturnEnabled = Value
+        if Value then startAutoReturn() else stopAutoReturn() end
+    end,
+})
+
+Rayfield:Notify({ Title = "ROCKET загружен", Content = "Меню на клавишу K", Duration = 5 })
